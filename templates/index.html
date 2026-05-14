@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoltPredict | AI Electricity Bill Estimator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <h1>VoltPredict</h1>
+        <p class="subtitle">AI-Powered Electricity Bill Forecasting</p>
+        
+        <form id="predictionForm">
+            <div class="form-group">
+                <label for="usage">Estimated Monthly Usage (kWh)</label>
+                <input type="number" id="usage" placeholder="e.g. 350" required min="1">
+            </div>
+            
+            <div class="form-group">
+                <label for="temp">Average Outdoor Temperature (°C)</label>
+                <input type="number" id="temp" placeholder="e.g. 28" required step="0.1">
+            </div>
+            
+            <div class="form-group">
+                <label for="appliances">Number of Major Appliances</label>
+                <input type="number" id="appliances" placeholder="e.g. 5" required min="1">
+            </div>
+            
+            <button type="submit" id="submitBtn">
+                <span id="btnText">Calculate Forecast</span>
+                <span id="loader" class="loader hidden"></span>
+            </button>
+        </form>
+
+        <div id="resultCard" class="result-card">
+            <div class="result-label">Estimated Monthly Bill</div>
+            <div class="result-value" id="resultValue">$0.00</div>
+            <p id="insightText" style="color: var(--text-dim); font-size: 0.85rem; margin-top: 10px;"></p>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('predictionForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+        const loader = document.getElementById('loader');
+        const resultCard = document.getElementById('resultCard');
+        const resultValue = document.getElementById('resultValue');
+        const insightText = document.getElementById('insightText');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // UI State
+            btnText.textContent = 'Analyzing...';
+            loader.classList.remove('hidden');
+            submitBtn.disabled = true;
+            resultCard.style.display = 'none';
+
+            const payload = {
+                usage: document.getElementById('usage').value,
+                temp: document.getElementById('temp').value,
+                appliances: document.getElementById('appliances').value
+            };
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    resultValue.textContent = `$${data.prediction.toLocaleString()}`;
+                    resultCard.style.display = 'block';
+                    
+                    // Simple logic for insights
+                    if (payload.temp > 30) {
+                        insightText.textContent = "High temperature detected. AC usage factored into forecast.";
+                    } else if (payload.usage > 500) {
+                        insightText.textContent = "High usage tier. Consider energy-efficient appliances.";
+                    } else {
+                        insightText.textContent = "Forecast based on your typical usage patterns.";
+                    }
+                } else {
+                    alert('Error: ' + (data.error || 'Something went wrong'));
+                }
+            } catch (err) {
+                alert('Connection error. Is the server running?');
+            } finally {
+                btnText.textContent = 'Calculate Forecast';
+                loader.classList.add('hidden');
+                submitBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
